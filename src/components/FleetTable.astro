@@ -1,0 +1,64 @@
+---
+// Fleet and load-capacity table: which vehicle fits which move, how much it carries and its starting fare.
+// Data: src/data/fleet.js. One real HTML table (no duplicated card markup); on a phone each row becomes a card through CSS only,
+// so the page keeps one copy of the text and has no layout shift. The CTA on each row jumps to the quote form (#quote) of the page.
+import { fleet } from '../data/fleet.js';
+import { inr } from '../lib/pricing.js';
+const { where = '', href = '#quote', heading = where ? `Vehicles and starting fares for moves in ${where}` : 'Vehicles, load capacity and starting fares' } = Astro.props;
+---
+<section class="band fleet" aria-labelledby="fleet-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="eyebrow">Fleet</p>
+      <h2 class="sec-title" id="fleet-h">{heading}</h2>
+      <p class="sec-note">Pick the vehicle that fits your load. Not sure which one? The <a href="/moving-cost-estimator/">cost estimator</a> suggests a truck size.</p>
+    </div>
+    <div class="fleet-scroll">
+      <table class="fleet-table">
+        <caption class="sr">Vehicle size, best use, load capacity and starting fare</caption>
+        <thead>
+          <tr><th scope="col">Vehicle</th><th scope="col">Best for</th><th scope="col">Load capacity</th><th scope="col">Starting fare</th><th scope="col"><span class="sr">Get a quote</span></th></tr>
+        </thead>
+        <tbody>
+          {fleet.map((v) => (
+            <tr>
+              <th scope="row" data-label="Vehicle">{v.name}{v.alias && <small> ({v.alias})</small>}</th>
+              <td data-label="Best for">{v.ideal}</td>
+              <td data-label="Load capacity"><strong>{v.capacity}</strong><small>{v.body}</small></td>
+              <td data-label="Starting fare">{v.fare ? <strong>{inr(v.fare)}*</strong> : <strong>Quote after survey</strong>}</td>
+              <td class="fleet-cta"><a class="btn btn-ink" href={href}>Get quote<span class="sr"> for {v.name}</span></a></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="fleet-note">* Starting fares. The final price depends on distance, floors, loading and the goods, and is fixed in your written quote after the free survey. GST is extra. Large container trucks are priced per route after the free survey.</p>
+  </div>
+</section>
+
+<style>
+  .fleet-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--white); }
+  .fleet-table { width: 100%; border-collapse: collapse; min-width: 44rem; font-size: .95rem; }
+  .fleet-table caption { text-align: left; }
+  .fleet-table th, .fleet-table td { padding: .85rem 1rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  .fleet-table thead th { background: var(--navy); color: #fff; font-weight: 700; font-size: .82rem; letter-spacing: .04em; text-transform: uppercase; }
+  .fleet-table tbody tr:last-child > * { border-bottom: 0; }
+  .fleet-table tbody th { color: var(--navy); font-weight: 800; }
+  .fleet-table small { display: block; color: var(--ink-2); font-size: .82rem; font-weight: 500; line-height: 1.35; margin-top: .15rem; }
+  .fleet-table th small { display: inline; }
+  .fleet-cta { white-space: nowrap; text-align: right; }
+  .fleet-note { margin: .8rem 0 0; font-size: .85rem; color: var(--ink-2); }
+  /* Phones: each row becomes a card, no sideways scrolling and no extra markup. */
+  @media (max-width: 40rem) {
+    .fleet-scroll { overflow: visible; border: 0; background: transparent; }
+    .fleet-table { min-width: 0; display: block; }
+    .fleet-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .fleet-table tbody { display: grid; gap: .8rem; }
+    .fleet-table tr { display: block; background: var(--white); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: var(--r-s); padding: .35rem .9rem .9rem; }
+    .fleet-table th, .fleet-table td { display: block; padding: .4rem 0; border: 0; }
+    .fleet-table tbody th { font-size: 1.05rem; }
+    .fleet-table td[data-label]::before { content: attr(data-label); display: block; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+    .fleet-cta { text-align: left; padding-top: .6rem; }
+    .fleet-cta .btn { width: 100%; justify-content: center; }
+  }
+</style>

@@ -1,0 +1,15 @@
+---
+// Visible E-E-A-T line on every content page: who wrote it, when it was first published and when it was last updated.
+// The same dates go into schema (datePublished, dateModified) and sitemap <lastmod>. Props: date (last updated), published, author.
+import { SITE } from '../config/site.js';
+import { isoDate, dateLabel } from '../lib/dates.js';
+const { date, published, author } = Astro.props;
+const iso = isoDate(date);
+const pub = published || SITE.firstPublished ? isoDate(published ?? SITE.firstPublished, null) : null;
+const by = author || SITE.editorial.name;
+---
+<p class="updated wrap byline">
+  <span>By <strong>{by}</strong></span>
+  {pub && <span>Published: <time datetime={pub}>{dateLabel(pub)}</time></span>}
+  <span>Last Updated: <time datetime={iso}>{dateLabel(iso)}</time></span>
+</p>

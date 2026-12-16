@@ -1,0 +1,13 @@
+---
+// v17.69: one line on a city page that points to that city's pricing guide (the blog post in the "Pricing Guides" category).
+// The city page answers "hire packers and movers in <city>"; the guide answers "what does it cost and why". The anchor says "moving cost guide",
+// never "packers and movers in <city>", so the two pages stop competing for the same words. The guide links back with the "packers and movers in <city>" anchor.
+import { blogByCity } from '../lib/content.js';
+const { city } = Astro.props;
+const guide = blogByCity(city.slug).find((p) => p.frontmatter.category === 'Pricing Guides');
+---
+{guide && (
+  <p class="sec-note price-guide-link">
+    How the {city.name} rates are worked out: <a href={`/blog/${guide.slug}/`}>{city.name} moving cost guide</a>.
+  </p>
+)}

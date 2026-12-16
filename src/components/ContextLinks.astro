@@ -1,0 +1,16 @@
+---
+// Two or three internal links woven into real sentences (not a button grid): the cost estimator, the parent city or state,
+// a neighbouring page or a related route. Each sentence is an array of text and link objects:
+//   [['Not sure of the cost? Try the ', { a: 'moving cost estimator', href: '/moving-cost-estimator/' }, ' for an instant range.']]
+const { sentences = [], label = 'Related pages' } = Astro.props;
+---
+{sentences.length > 0 && (
+  <p class="ctx-links" aria-label={label}>
+    {sentences.map((parts, i) => (
+      <>
+        {i > 0 && ' '}
+        {parts.map((p) => (typeof p === 'string' ? p : <a href={p.href}>{p.a}</a>))}
+      </>
+    ))}
+  </p>
+)}

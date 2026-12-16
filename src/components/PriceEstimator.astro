@@ -1,0 +1,118 @@
+---
+// Quick cost estimator: pick a house size and Local or Intercity, see an instant price range, then "Lock This Quote" scrolls to the hero lead form.
+// Vanilla script, no framework. The numbers are NOT typed in here: at build time they are computed from every city's own rate card
+// (src/data/rate-facts.json, built from the price tables on the city pages) with the same priceFor() the full estimator uses, so this
+// widget can never disagree with the city pages. Each range runs from the cheapest city's price to the dearest city's price, Basic plan
+// up to Premium plan. The full estimator (/moving-cost-estimator/) gives the exact figure for one city.
+import Icon from './Icon.astro';
+import facts from '../data/rate-facts.json';
+import { priceFor } from '../lib/estimator.js';
+
+const { heading = 'Quick moving cost estimate' } = Astro.props;
+const SIZES = ['1 BHK', '2 BHK', '3 BHK', 'Villa', 'Bike', 'Car'];
+const KMS = [30, 100, 250, 500];
+const PLANS = ['basic', 'full', 'premium'];
+const to100 = (n) => Math.round(n / 100) * 100;
+const cards = Object.values(facts);
+// table[size][km][plan] = [lowest city, dearest city]
+const table = {};
+for (const size of SIZES) {
+  table[size] = {};
+  for (const km of KMS) {
+    table[size][km] = {};
+    for (const plan of PLANS) {
+      const v = cards.filter((c) => c.near?.[size]).map((c) => to100(priceFor(c, size, plan, km)));
+      table[size][km][plan] = [Math.min(...v), Math.max(...v)];
+    }
+  }
+}
+const inr = (n) => '\u20B9' + n.toLocaleString('en-IN');
+const first = table['1 BHK'][30];
+---
+<section class="band band-paper pe-band" id="estimate" aria-labelledby="pe-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="eyebrow">Free tool</p>
+      <h2 class="sec-title" id="pe-h">{heading}</h2>
+      <p class="sec-note">Two taps for a price range. It comes from our own city price lists. GST is extra and the free survey fixes the written quote.</p>
+    </div>
+    <div class="pe" data-pe data-table={JSON.stringify(table)}>
+      <div class="pe-controls">
+        <fieldset class="pe-fs">
+          <legend>What are you moving?</legend>
+          <div class="pe-chips">
+            {SIZES.map((s, i) => (
+              <label class="pe-chip"><input type="radio" name="pe-size" value={s} checked={i === 0} /><span>{s}</span></label>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset class="pe-fs">
+          <legend>Distance</legend>
+          <div class="pe-chips">
+            <label class="pe-chip"><input type="radio" name="pe-dist" value="local" checked /><span>Local (within 30 km)</span></label>
+            <label class="pe-chip"><input type="radio" name="pe-dist" value="inter" /><span>Intercity</span></label>
+          </div>
+          <div class="pe-km" data-pe-km hidden>
+            <label for="pe-km">How far?</label>
+            <select id="pe-km" name="pe-km">
+              <option value="100">About 100 km</option>
+              <option value="250">About 250 km</option>
+              <option value="500">About 500 km</option>
+            </select>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="pe-out" role="status" aria-live="polite">
+        <p class="pe-label">Estimated price range</p>
+        <p class="pe-range" data-pe-range>{inr(first.basic[0])} &ndash; {inr(first.premium[1])}</p>
+        <ul class="pe-plans">
+          <li><span>Basic</span><b data-pe-basic>{inr(first.basic[0])} &ndash; {inr(first.basic[1])}</b></li>
+          <li><span>Fully Packing</span><b data-pe-full>{inr(first.full[0])} &ndash; {inr(first.full[1])}</b></li>
+          <li><span>Premium</span><b data-pe-premium>{inr(first.premium[0])} &ndash; {inr(first.premium[1])}</b></li>
+        </ul>
+        <a class="btn btn-brake pe-lock" href="#hero-quote" data-pe-lock><Icon name="check" /> Lock This Quote</a>
+        <p class="pe-note">Indicative range across our {cards.length} cities; it moves with your city, floors and lift. <a href="/moving-cost-estimator/">Exact price for your city</a>. GST extra.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const root = document.querySelector('[data-pe]');
+  if (root) {
+    const T = JSON.parse(root.dataset.table);
+    const kmBox = root.querySelector('[data-pe-km]');
+    const kmSel = root.querySelector('#pe-km');
+    const fmt = (n) => '\u20B9' + n.toLocaleString('en-IN');
+    const span = (r) => fmt(r[0]) + ' \u2013 ' + fmt(r[1]);
+    const picked = (name) => root.querySelector('input[name="' + name + '"]:checked').value;
+    const typeFor = (size) => (size === 'Bike' || size === 'Car' ? 'Bike/Car' : size);
+
+    const update = () => {
+      const size = picked('pe-size');
+      const inter = picked('pe-dist') === 'inter';
+      kmBox.hidden = !inter;
+      const row = T[size][inter ? kmSel.value : '30'];
+      root.querySelector('[data-pe-range]').textContent = fmt(row.basic[0]) + ' \u2013 ' + fmt(row.premium[1]);
+      root.querySelector('[data-pe-basic]').textContent = span(row.basic);
+      root.querySelector('[data-pe-full]').textContent = span(row.full);
+      root.querySelector('[data-pe-premium]').textContent = span(row.premium);
+    };
+    root.addEventListener('change', update);
+    update();
+
+    // "Lock This Quote": smooth-scroll to the hero lead form, pass the chosen size on, and put the cursor in the first empty field.
+    const lock = root.querySelector('[data-pe-lock]');
+    lock.addEventListener('click', (e) => {
+      const form = document.querySelector('[data-hq]');
+      if (!form) return; // page without a hero form: the link falls back to the detailed form
+      e.preventDefault();
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      form.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
+      form.dispatchEvent(new CustomEvent('hq:focus', { detail: { type: typeFor(picked('pe-size')) } }));
+      if (window.phTrack) window.phTrack('estimator_lock_quote', { size: picked('pe-size'), distance: picked('pe-dist') });
+    });
+    if (!document.querySelector('[data-hq]')) lock.setAttribute('href', '#quote');
+  }
+</script>

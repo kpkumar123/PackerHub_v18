@@ -1,0 +1,208 @@
+---
+// Compact 4-field lead form shown above the fold in the hero (Hero.astro renders it on every page that has a hero).
+// Static HTML + one small vanilla script: no framework, no hydration.
+//
+// Delivery (all optional layers, a lead is never lost silently):
+//   1. POST /api/lead         the system of record: KV, staff desk, partner routing, WhatsApp alerts (src/server/api/lead.js)
+//   2. POST Web3Forms         email copy (and Google Sheet through Web3Forms integrations), only when PUBLIC_WEB3FORMS_KEY is set at build time
+//   3. wa.me link             "Send details on WhatsApp", pre-filled from what the visitor typed; always on screen, and the fallback if 1 and 2 both fail
+// The detailed form lower on the page (QuoteForm.astro, PIN codes and floors) stays for people who want to give more.
+import Icon from './Icon.astro';
+import { SITE } from '../config/site.js';
+
+const { from = '', to = '', area = '', heading = 'Get your free quote', id = 'hero-quote' } = Astro.props;
+const web3formsKey = import.meta.env.PUBLIC_WEB3FORMS_KEY || '';
+const types = ['1 BHK', '2 BHK', '3 BHK', 'Villa', 'Office', 'Bike/Car'];
+---
+<div class="hq" id={id} data-hq data-wa={SITE.whatsapp} data-area={area} data-w3f={web3formsKey} data-site={SITE.name}>
+  <form class="hq-form" novalidate aria-labelledby={`${id}-h`}>
+    <p class="hq-title" id={`${id}-h`}>{heading}</p>
+    <p class="hq-sub">4 quick details. A moving expert calls you back in 10 minutes.</p>
+
+    <!-- honeypots: /api/lead reads "website", Web3Forms reads "botcheck". Real visitors never see or fill them. -->
+    <div class="hp" aria-hidden="true"><label for={`${id}-web`}>Leave this empty</label><input id={`${id}-web`} name="website" type="text" tabindex="-1" autocomplete="off" /></div>
+    <input type="checkbox" name="botcheck" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+
+    <div class="hq-grid">
+      <div class="field hq-from">
+        <label for={`${id}-from`}>Moving from</label>
+        <input id={`${id}-from`} name="from" type="text" autocomplete="address-level2" placeholder="City or area" value={from} required aria-describedby={`${id}-from-e`} />
+        <p class="err" id={`${id}-from-e`} role="alert"></p>
+      </div>
+      <div class="field hq-to">
+        <label for={`${id}-to`}>Moving to</label>
+        <input id={`${id}-to`} name="to" type="text" autocomplete="off" placeholder="City or area" value={to} required aria-describedby={`${id}-to-e`} />
+        <p class="err" id={`${id}-to-e`} role="alert"></p>
+      </div>
+      <div class="field hq-type">
+        <label for={`${id}-type`}>Shifting type</label>
+        <select id={`${id}-type`} name="type" required aria-describedby={`${id}-type-e`}>
+          <option value="">Select</option>
+          {types.map((t) => <option value={t}>{t}</option>)}
+        </select>
+        <p class="err" id={`${id}-type-e`} role="alert"></p>
+      </div>
+      <div class="field hq-phone">
+        <label for={`${id}-phone`}>Mobile number</label>
+        <div class="hq-tel">
+          <span class="hq-pre" aria-hidden="true">+91</span>
+          <input id={`${id}-phone`} name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="10-digit mobile" maxlength="14" pattern="[6-9][0-9]{9}" required aria-describedby={`${id}-phone-e`} />
+        </div>
+        <p class="err" id={`${id}-phone-e`} role="alert"></p>
+      </div>
+    </div>
+
+    <button class="btn hq-submit" type="submit" data-hq-send>
+      <span class="hq-label">Get Free Quote</span>
+      <span class="hq-wait" aria-hidden="true"></span>
+    </button>
+    <p class="hq-alt">
+      <a data-hq-wa href={`https://wa.me/${SITE.whatsapp}`} target="_blank" rel="noopener"><Icon name="whatsapp" /> Send details on WhatsApp instead</a>
+    </p>
+    <p class="hq-fine">No spam. Only the PackersHub team calls you. <a href="/privacy/">Privacy</a></p>
+  </form>
+
+  <div class="hq-done" data-hq-done role="status" aria-live="polite" tabindex="-1" hidden>
+    <p class="hq-done-h" data-hq-done-h>Thank you!</p>
+    <p data-hq-done-p>We&rsquo;ll call you in 10 mins.</p>
+    <a class="btn hq-wa-btn" data-hq-done-wa href={`https://wa.me/${SITE.whatsapp}`} target="_blank" rel="noopener"><Icon name="whatsapp" /> Send details on WhatsApp</a>
+  </div>
+</div>
+
+<script>
+  import { cleanPhone, isMobile, LEAD_ENDPOINT } from '../lib/phone.js';
+  const root = document.querySelector('[data-hq]');
+  if (root) {
+    const form = root.querySelector('form');
+    const done = root.querySelector('[data-hq-done]');
+    const send = root.querySelector('[data-hq-send]');
+    const waLink = root.querySelector('[data-hq-wa]');
+    const f = (n) => form.elements[n];
+    const val = (n) => f(n).value.trim();
+    const errEl = (name) => form.querySelector('#' + f(name).id + '-e');
+
+    const mark = (name, msg) => {
+      errEl(name).textContent = msg;
+      f(name).setAttribute('aria-invalid', msg ? 'true' : 'false');
+      return !msg;
+    };
+
+    const checks = {
+      from: () => mark('from', val('from').length >= 2 ? '' : 'Enter the city or area you are moving from.'),
+      to: () => mark('to', val('to').length >= 2 ? '' : 'Enter the city or area you are moving to.'),
+      type: () => mark('type', val('type') ? '' : 'Choose what you are shifting.'),
+      phone: () => mark('phone', isMobile(val('phone')) ? '' : 'Enter a valid 10-digit mobile number.'),
+    };
+
+    // Instant feedback: clean the number while typing, clear an error as soon as the field is fixed, check a field when it is left.
+    f('phone').addEventListener('input', (e) => { e.target.value = cleanPhone(e.target.value); if (e.target.getAttribute('aria-invalid') === 'true') checks.phone(); });
+    for (const n of Object.keys(checks)) {
+      f(n).addEventListener('blur', () => { if (val(n) || f(n).getAttribute('aria-invalid') === 'true') checks[n](); });
+      f(n).addEventListener('change', () => { if (f(n).getAttribute('aria-invalid') === 'true') checks[n](); });
+    }
+
+    const message = (phone) => {
+      const lines = ['Hello PackersHub, I need packers and movers.'];
+      if (val('from')) lines.push('Moving from: ' + val('from'));
+      if (val('to')) lines.push('Moving to: ' + val('to'));
+      if (val('type')) lines.push('Shifting: ' + val('type'));
+      if (phone) lines.push('Mobile: ' + phone);
+      lines.push('Page: ' + location.href);
+      return lines.join('\n');
+    };
+    const waUrl = (phone) => 'https://wa.me/' + root.dataset.wa + '?text=' + encodeURIComponent(message(phone));
+    // The WhatsApp link always carries whatever has been typed so far, so one tap sends it.
+    const refreshWa = () => { waLink.href = waUrl(cleanPhone(val('phone'))); };
+    form.addEventListener('input', refreshWa);
+    form.addEventListener('change', refreshWa);
+    refreshWa();
+
+    const withTimeout = async (url, opts, ms) => {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), ms);
+      try { return await fetch(url, { ...opts, signal: ctl.signal }); } finally { clearTimeout(t); }
+    };
+
+    const showDone = (heading, text) => {
+      done.querySelector('[data-hq-done-h]').textContent = heading;
+      done.querySelector('[data-hq-done-p]').textContent = text;
+      done.querySelector('[data-hq-done-wa]').href = waUrl(cleanPhone(val('phone')));
+      form.hidden = true;
+      done.hidden = false;
+      done.focus();
+    };
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (send.disabled) return;
+      const ok = [checks.from(), checks.to(), checks.type(), checks.phone()].every(Boolean);
+      if (!ok) { form.querySelector('[aria-invalid="true"]')?.focus(); return; }
+      if (val('website') || f('botcheck').checked) { showDone('Thank you!', 'We\u2019ll call you in 10 mins.'); return; } // bot: pretend it worked
+
+      const phone = cleanPhone(val('phone'));
+      const cid = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(16).slice(2);
+
+      // Loading state
+      send.disabled = true;
+      send.setAttribute('aria-busy', 'true');
+      send.classList.add('is-loading');
+      send.querySelector('.hq-label').textContent = 'Sending\u2026';
+
+      const lead = { name: '', phone, from: val('from'), to: val('to'), type: val('type'), area: root.dataset.area || '', page: location.pathname, source: 'hero', website: '', cid };
+      const jobs = [
+        // 1. own backend (system of record)
+        withTimeout(LEAD_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(lead) }, 9000)
+          .then(async (r) => ({ ok: r.ok && (await r.json()).ok === true })).catch(() => ({ ok: false, net: true })),
+      ];
+      // 2. Web3Forms email / Google Sheet copy (only when a key was set at build time)
+      if (root.dataset.w3f) {
+        jobs.push(
+          withTimeout('https://api.web3forms.com/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              access_key: root.dataset.w3f,
+              subject: 'New moving lead: ' + val('from') + ' to ' + val('to') + ' (' + val('type') + ')',
+              from_name: root.dataset.site + ' website',
+              botcheck: '',
+              'Mobile number': '+91 ' + phone,
+              'Moving from': val('from'),
+              'Moving to': val('to'),
+              'Shifting type': val('type'),
+              'Page': location.href,
+              'Reference': cid,
+            }),
+          }, 9000).then(async (r) => ({ ok: r.ok && (await r.json()).success === true })).catch(() => ({ ok: false }))
+        );
+      }
+      const results = await Promise.all(jobs);
+
+      send.disabled = false;
+      send.removeAttribute('aria-busy');
+      send.classList.remove('is-loading');
+      send.querySelector('.hq-label').textContent = 'Get Free Quote';
+
+      if (results.some((r) => r.ok)) {
+        if (window.phTrack) window.phTrack('hero_form_submit', { form_id: 'hero-quote' });
+        showDone('Thank you!', 'We\u2019ll call you in 10 mins. Want it faster? Send the same details on WhatsApp.');
+        form.reset();
+      } else if (results[0].net && window.phQueueLead && (await window.phQueueLead({ ...lead, source: 'hero' }))) {
+        // Offline: the page queues the lead on the phone and sends it when the connection is back (same helper QuoteForm uses).
+        showDone('Saved on your phone', 'There is no internet right now. We will send your request when you are back online. To reach us sooner, tap WhatsApp.');
+        form.reset();
+      } else {
+        // Nothing got through: hand the visitor a one-tap WhatsApp message with their details filled in.
+        // No auto-open: popup blockers would stop it. The visitor taps the WhatsApp button in the confirmation panel.
+        showDone('Send your details on WhatsApp', 'We could not send the form just now. Tap the button to open WhatsApp with your details filled in, or call us.');
+      }
+    });
+
+    // Any "Lock this quote" style control can ask the form to take focus: dispatch `hq:focus` with an optional { type } detail.
+    root.addEventListener('hq:focus', (e) => {
+      const t = e.detail && e.detail.type;
+      if (t && [...f('type').options].some((o) => o.value === t)) f('type').value = t;
+      refreshWa();
+      (val('from') ? (val('to') ? f('phone') : f('to')) : f('from')).focus({ preventScroll: true });
+    });
+  }
+</script>

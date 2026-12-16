@@ -1,0 +1,140 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import QuoteForm from '../../components/QuoteForm.astro';
+import BlogCard from '../../components/BlogCard.astro';
+import ContextLinks from '../../components/ContextLinks.astro';
+import { blogLinks } from '../../lib/context-links.js';
+import { dateLabel } from '../../lib/dates.js';
+import { SITE } from '../../config/site.js';
+import { cities } from '../../data/cities.js';
+import { states } from '../../data/states.js';
+import { blogPosts, relatedPosts, postDate, postUpdated } from '../../lib/content.js';
+import { cityUrl, stateUrl } from '../../lib/paths.js';
+import { routes as routePages, routeUrl, routeLabel } from '../../lib/routes.js';
+import { graph, webpage, breadcrumbs, article } from '../../lib/schema.js';
+import rateFacts from '../../data/rate-facts.json';
+
+export function getStaticPaths() {
+  return blogPosts().map((p) => ({ params: { slug: p.slug }, props: { post: p } }));
+}
+
+const { post } = Astro.props;
+const fm = post.frontmatter;
+const path = `/blog/${post.slug}/`;
+const title = fm.seoTitle ?? fm.title;
+const description = fm.description ?? '';
+const date = postDate(post);
+const updated = postUpdated(post);
+const city = cities.find((c) => c.slug === fm.citySlug);
+const state = states.find((s) => s.slug === fm.state);
+// v17.67: the city's own 1 BHK rate, shown in the link box under the title so a reader of a guide can reach the city price list in one tap.
+const cityPrice = city ? rateFacts[city.slug]?.near?.['1 BHK']?.basic : undefined;
+// v17.68: the city name as the post titles spell it: the city's own name, except Bengaluru, which every blog title writes as "Bangalore".
+const cityShort = city ? ({ bengaluru: 'Bangalore' }[city.slug] ?? city.name) : '';
+// v17.69: a pricing guide answers "what does it cost", so it sends the booking intent to the city page with the plain "packers and movers in <city>" anchor;
+// a route guide links to the route pages it is about, which hold the price for that exact route.
+const isPricing = fm.category === 'Pricing Guides';
+const isRouteGuide = /^(Moving Routes|Route Guides)$/.test(fm.category ?? '');
+const cityWords = { bengaluru: ['bengaluru', 'bangalore'], mysuru: ['mysuru', 'mysore'], hubballi: ['hubballi', 'hubli'], visakhapatnam: ['visakhapatnam', 'vizag'], kochi: ['kochi', 'cochin'] };
+const afterTo = post.slug.includes('-to-') ? post.slug.split('-to-').slice(1).join('-to-') : '';
+const guideRoutes = isRouteGuide && city
+  ? routePages.filter((r) => r.from.slug === city.slug && new RegExp(`(^|-)(${(cityWords[r.to.slug] ?? [r.to.slug]).join('|')})(-|$)`).test(afterTo))
+  : [];
+const related = relatedPosts(post, 6);
+const crumbs = [
+  { name: 'Home', path: '/' },
+  { name: 'Blog', path: '/blog/' },
+  ...(state ? [{ name: state.name, path: `/blog/state/${state.slug}/` }] : []),
+  { name: title, path },
+];
+
+// Body as HTML so the answer-first paragraph can carry the .qa class (styled box and speakable target).
+let html = typeof post.compiledContent === 'function' ? await post.compiledContent() : '';
+if (/<p>\s*<strong>Quick answer:?<\/strong>/i.test(html)) html = html.replace(/<p>(\s*<strong>Quick answer:?<\/strong>)/i, '<p class="qa">$1');
+else if (/<p>(?:(?!<\/p>)[\s\S])*?short answer/i.test(html)) html = html.replace(/<p>((?:(?!<\/p>)[\s\S])*?short answer)/i, '<p class="qa">$1');
+else html = html.replace(/<p>/, '<p class="qa">');
+const toc = (post.getHeadings?.() ?? []).filter((h) => h.depth === 2 && !/^(talk to|get a|request|plan your|call|contact)/i.test(h.text)).slice(0, 12);
+
+const schema = graph(
+  webpage({ path, title, description, type: 'WebPage', crumbs: true }),
+  breadcrumbs(crumbs),
+  article({ path, title: fm.title, description, date, updated, section: fm.category, keywords: fm.keywords, words: fm.words, about: fm.city, author: fm.author })
+);
+---
+<BaseLayout {title} {description} {path} {schema} ogType="article" published={date} modified={updated}>
+  <Breadcrumbs items={crumbs} />
+  <article class="band post-page">
+    <div class="wrap">
+      <header class="post-head">
+        <p class="eyebrow">{fm.category ?? 'Guide'}{fm.city ? ` · ${fm.city}` : ''}</p>
+        <h1 class="sec-title">{fm.title}</h1>
+        <p class="post-by">
+          <span>By {fm.author ?? SITE.editorial.name}</span>
+          {date && <span>Published: <time datetime={date}>{dateLabel(date)}</time></span>}
+          {(updated || date) && <span>Last Updated: <time datetime={updated || date}>{dateLabel(updated || date)}</time></span>}
+          {fm.readTime && <span>{fm.readTime} read</span>}
+        </p>
+      </header>
+      {city && isPricing && (
+        <p class="post-cta">
+          Want a firm quote instead of a guide? Book <a href={cityUrl(city)}>packers and movers in {cityShort}</a>{cityPrice ? ` – 1 BHK from ₹${cityPrice.toLocaleString('en-IN')}` : ''}, or <a href="#quote">get a free quote</a>.
+        </p>
+      )}
+      {city && !isPricing && (
+        <p class="post-cta">
+          Moving in {cityShort}?{' '}
+          <a href={cityUrl(city)}>See the {cityShort} price list{cityPrice ? ` – 1 BHK from ₹${cityPrice.toLocaleString('en-IN')}` : ''}</a>
+          {' '}or <a href="#quote">get a free quote</a>.
+        </p>
+      )}
+      {guideRoutes.length > 0 && (
+        <p class="post-cta">
+          Prices for the routes in this guide:{' '}
+          {guideRoutes.map((r, i) => (
+            <Fragment>{i > 0 && ' · '}<a href={routeUrl(r)}>{routeLabel(r)}</a></Fragment>
+          ))}.
+        </p>
+      )}
+      <div class="post-grid">
+        <div class="post-main">
+          {toc.length > 2 && (
+            <nav class="post-toc" aria-label="In this guide">
+              <p class="toc-h">In this guide</p>
+              <ol>{toc.map((h) => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ol>
+            </nav>
+          )}
+          <div class="prose post-body" set:html={html} />
+          <ContextLinks sentences={blogLinks(city, state)} />
+        </div>
+        <aside class="post-side" aria-label="Related pages">
+          {city && (
+            <div class="side-card">
+              <p class="toc-h">{city.name} moving</p>
+              <ul>
+                <li><a href={cityUrl(city)}>Packers and movers in {city.name}</a></li>
+                {state && <li><a href={stateUrl(state)}>Packers and movers in {state.name}</a></li>}
+                {state && <li><a href={`/blog/state/${state.slug}/`}>All {state.name} guides</a></li>}
+                <li><a href="/moving-cost-estimator/">Moving cost estimator</a></li>
+              </ul>
+            </div>
+          )}
+        </aside>
+      </div>
+    </div>
+  </article>
+  {related.length > 0 && (
+    <section class="band band-paper" aria-labelledby="rel-h">
+      <div class="wrap">
+        <div class="sec-head">
+          <p class="eyebrow">Keep reading</p>
+          <h2 class="sec-title" id="rel-h">More moving guides</h2>
+        </div>
+        <ul class="posts">
+          {related.map((p) => <BlogCard post={p} level={3} />)}
+        </ul>
+      </div>
+    </section>
+  )}
+  <QuoteForm from={city ? `${city.name}, ${city.stateName}` : undefined} />
+</BaseLayout>

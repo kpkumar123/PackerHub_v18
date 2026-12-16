@@ -1,0 +1,61 @@
+---
+// "Before you book" guide for the metro city pages: apartment and gated-community move-in rules, truck timing, and a checklist that
+// links to this city's real blog guides, the cost estimator and the city's area pages. Renders nothing for a city that is not in METRO_SLUGS.
+// General guidance only. City-specific rules (service-lift hours, no-entry windows) are shown only when the owner adds a verified
+// entry to METRO_FACTS in src/data/metro-guide.js, with its "checked" date.
+import { METRO_SLUGS, METRO_FACTS } from '../data/metro-guide.js';
+import { areasOf } from '../data/areas.js';
+import { blogByCity } from '../lib/content.js';
+const { city } = Astro.props;
+const on = METRO_SLUGS.includes(city.slug);
+const facts = METRO_FACTS[city.slug] ?? {};
+const guides = on ? blogByCity(city.slug).slice(0, 4) : [];
+const areaCount = on ? areasOf(city).length : 0;
+---
+{on && (
+  <section class="band band-paper mg" aria-labelledby="mg-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="eyebrow">{city.name} · before you book</p>
+        <h2 class="sec-title" id="mg-h">Moving to or from an apartment in {city.name}: what to check first</h2>
+      </div>
+      <div class="mg-grid">
+        <article>
+          <h3>Society and apartment move-in rules</h3>
+          <ul>
+            <li>Ask your society or resident association office whether the service lift has to be booked, and in which hours moving in and out is allowed.</li>
+            <li>Check whether a gate pass, a no-objection letter or a move-in deposit is needed. Give the office the crew's names and the truck number a day ahead.</li>
+            <li>Tell the survey team your floor, lift access and how close the truck can stand. The truck size and the crew are chosen to fit.</li>
+            {(facts.society ?? []).map((t) => <li>{t}</li>)}
+          </ul>
+        </article>
+        <article>
+          <h3>Truck timing and traffic</h3>
+          <ul>
+            <li>Large trucks are often restricted on busy roads at peak hours in big cities. The permitted window differs by road and can change, so PackersHub confirms it for your route at the survey.</li>
+            <li>Where your society allows it, an early or late slot often makes loading and the drive easier.</li>
+            {(facts.traffic ?? []).map((t) => <li>{t}</li>)}
+          </ul>
+          {facts.checked && <p class="mg-note">Local details checked on {facts.checked}.</p>}
+        </article>
+        <article>
+          <h3>Relocation checklist</h3>
+          <ul>
+            <li><a href="/moving-cost-estimator/">Estimate your cost and truck size</a> before the survey.</li>
+            {areaCount > 0 && <li><a href="#service-locations">{areaCount} {city.name} areas we serve</a>, each with its own page.</li>}
+            {guides.map((g) => <li><a href={`/blog/${g.slug}/`}>{g.frontmatter.title}</a></li>)}
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+)}
+
+<style>
+  .mg-grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+  @media (min-width: 62rem) { .mg-grid { grid-template-columns: repeat(3, 1fr); } }
+  .mg-grid article { background: var(--white); border: 1px solid var(--line); border-top: 4px solid var(--gold); border-radius: var(--r-s); padding: 1.1rem 1.2rem; }
+  .mg-grid h3 { font-size: 1.05rem; margin: 0 0 .6rem; color: var(--navy); }
+  .mg-grid ul { padding-left: 1.1rem; display: grid; gap: .5rem; font-size: .95rem; line-height: 1.55; }
+  .mg-note { margin: .7rem 0 0; font-size: .82rem; color: var(--ink-2); }
+</style>

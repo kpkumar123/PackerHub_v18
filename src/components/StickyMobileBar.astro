@@ -1,0 +1,11 @@
+---
+// Fixed bottom conversion bar, phones only (hidden from 48rem / Tailwind's md breakpoint up): Call Now + WhatsApp, 50/50.
+// Rendered once by BaseLayout. From 48rem up, Actions.astro keeps the larger 3-button bar (48-58rem) and the floating buttons (58rem+).
+// The bar is --fab-h tall, so the chat panel and the install banner (both positioned from --fab-h) still sit just above it.
+import Icon from './Icon.astro';
+import { telHref, waHref } from '../config/site.js';
+---
+<nav class="sbar md:hidden" aria-label="Call or WhatsApp PackersHub">
+  <a class="sbar-call" href={telHref()}><Icon name="phone" /><span>Call Now</span></a>
+  <a class="sbar-wa" href={waHref('Hello PackersHub, I need packers and movers.')} target="_blank" rel="noopener"><Icon name="whatsapp" /><span>WhatsApp</span></a>
+</nav>

@@ -1,0 +1,14 @@
+why,old_url,new_url
+route guide slug now starts with its origin city,/blog/to-bangalore-and-chennai-packers-and-movers-route-guide/,/blog/hyderabad-to-bangalore-and-chennai-packers-and-movers-route-guide/
+route guide slug now starts with its origin city,/blog/to-bangalore-and-coimbatore-packers-and-movers-route-guide/,/blog/mysuru-to-bangalore-and-coimbatore-packers-and-movers-route-guide/
+route guide slug now starts with its origin city,/blog/to-bangalore-and-hyderabad-packers-and-movers-route-guide/,/blog/chennai-to-bangalore-and-hyderabad-packers-and-movers-route-guide/
+route guide slug now starts with its origin city,/blog/to-chennai-and-bangalore-packers-and-movers-route-guide/,/blog/coimbatore-to-chennai-and-bangalore-packers-and-movers-route-guide/
+route guide slug now starts with its origin city,/blog/to-chennai-and-hyderabad-packers-and-movers-route-guide/,/blog/bangalore-to-chennai-and-hyderabad-packers-and-movers-route-guide/
+old Kochi route-guide URL pointed at a Mysuru guide,/blog/kerala/kochi/to-bangalore-and-coimbatore-packers-and-movers-route-guide/,/blog/kochi-to-bangalore-and-coimbatore-packers-and-movers/
+old Tirupati route-guide URL pointed at a Coimbatore guide,/blog/andhra-pradesh/tirupati/to-chennai-and-bangalore-packers-and-movers-route-guide/,/blog/tirupati-to-chennai-bangalore-route-guide/
+Secunderabad now goes to its own area page,/telangana/secunderabad/,/telangana/hyderabad/secunderabad/
+Secunderabad now goes to its own area page,/packers-movers-secunderabad/,/telangana/hyderabad/secunderabad/
+Secunderabad now goes to its own area page,/blog/telangana/secunderabad-guide/,/telangana/hyderabad/secunderabad/
+duplicate pricing guide (Alleppey = Alappuzha) merged,/blog/packers-and-movers-alleppey-commercial-pricing/,/blog/packers-and-movers-alappuzha-pricing/
+junk page-number URL,/blog/5/,/blog/
+junk page-number URL,/blog/33/,/blog/

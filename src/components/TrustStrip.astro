@@ -1,0 +1,65 @@
+---
+// Compact row of trust badges. Built from src/data/trust.js, so a badge appears only when its data is filled in.
+import Icon from './Icon.astro';
+import { companyBadges, trustBar } from '../lib/trust.js';
+// variant="bar": the slim row of four proof points that sits directly under the hero (Hero.astro renders it). Default: the full panel lower on the home page.
+const { heading = 'Check us before you book', variant = 'full' } = Astro.props;
+const bar = variant === 'bar' ? trustBar() : [];
+const badges = companyBadges();
+// Four guarantee pillars, each worded to match what the site and the policy pages really say:
+//  - spam: leads go to PackersHub's own team; nothing is sold or passed to lead brokers or directory sites
+//  - GST invoice + transit insurance: insurance is arranged on SELECTED moves only and confirmed in writing (docs/POLICY-FACTS-TO-CONFIRM.md)
+//  - AI video survey: a short phone walk-through (10 to 20 seconds per room), not a fixed 60 seconds
+//  - live GPS: the truck position starts after loading, on selected moves
+const pillars = [
+  { icon: 'shield', label: 'Zero spam calls guarantee', detail: 'Only PackersHub\u2019s own team calls you about your move. Your number is never sold or passed to lead brokers.', href: '/privacy/', lead: true },
+  { icon: 'badge', label: 'GST invoice and transit insurance', detail: 'A GST invoice for your move. Transit insurance on selected moves, confirmed in writing before you pay.', href: '/transit-insurance-and-claims/' },
+  { icon: 'video', label: 'Quick AI video survey', detail: 'Walk through your home with your phone, about 10 to 20 seconds per room, and get a first price range.', href: '/ai-video-survey/' },
+  { icon: 'truck', label: 'Live GPS shipment tracking', detail: 'Follow your truck live on a map after loading (selected moves). Booking stages are always online.', href: '/track-your-move/' },
+];
+---
+{variant === 'bar' ? (
+  <section class="trust-bar" aria-label="Why customers choose PackersHub">
+    <ul class="wrap trust-bar-list">
+      {bar.map((x) => (
+        <li>
+          <Icon name={x.icon} />
+          <span>{x.href ? <a href={x.href} target={x.href.startsWith('http') ? '_blank' : undefined} rel={x.href.startsWith('http') ? 'noopener' : undefined}>{x.label}</a> : x.label}{x.detail && <small>{x.detail}</small>}</span>
+        </li>
+      ))}
+    </ul>
+  </section>
+) : (
+<section class="band trust-band" aria-labelledby="trust-h">
+  <div class="wrap">
+    <ul class="pillars" aria-label="How PackersHub makes a move easier to check">
+      {pillars.map((x) => (
+        <li class:list={['pillar', x.lead && 'pillar-lead']}>
+          <Icon name={x.icon} />
+          <div>
+            <a href={x.href}><strong>{x.label}</strong></a>
+            <span>{x.detail}</span>
+          </div>
+        </li>
+      ))}
+    </ul>
+    <div class="trust-row">
+      <div>
+        <h2 class="trust-h" id="trust-h">{heading}</h2>
+        <a class="trust-more" href="/trust/">How PackersHub verifies movers</a>
+      </div>
+      <ul class="tbadges">
+        {badges.map((b) => (
+          <li class:list={['tbadge', b.state]}>
+            <Icon name={b.icon} />
+            <div>
+              <strong>{b.label}</strong>
+              {b.href ? <a href={b.href} target={b.href.startsWith('http') ? '_blank' : undefined} rel={b.href.startsWith('http') ? 'noopener' : undefined}>{b.detail}</a> : <span>{b.detail}</span>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+</section>
+)}
